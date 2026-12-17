@@ -1,0 +1,18 @@
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: "local-email"
+  group_by: ["alertname", "severity"]
+  group_wait: 10s
+  group_interval: 30s
+  repeat_interval: 1h
+
+receivers:
+  - name: "local-email"
+    email_configs:
+      - to: "oncall@observability.local"
+        from: "alertmanager@observability.local"
+        smarthost: "mailpit:1025"
+        require_tls: false
+        send_resolved: true
