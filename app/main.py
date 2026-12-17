@@ -1,11 +1,14 @@
+import os
 import time
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, Field
+
+ENABLE_DEBUG_ENDPOINTS = os.getenv("ENABLE_DEBUG_ENDPOINTS", "false").lower() == "true"
 
 # Connection settings come from the PG* environment variables
 pool = ConnectionPool(
@@ -101,3 +104,19 @@ def create_task(task: TaskIn):
         return conn.execute(
             "INSERT INTO tasks (title) VALUES (%s) RETURNING *", (task.title,)
         ).fetchone()
+
+
+if ENABLE_DEBUG_ENDPOINTS:
+
+    @app.get("/debug/slow")
+    def debug_slow(seconds: float = Query(default=1.0, ge=0.1, le=5.0)):
+        time.sleep(seconds)
+        return {"status": "delayed", "seconds": seconds}
+
+    @app.get("/debug/cpu")
+    def debug_cpu(seconds: float = Query(default=2.0, ge=0.1, le=5.0)):
+        end = time.perf_counter() + seconds
+        x = 0
+        while time.perf_counter() < end:
+            x += 1
+        return {"status": "cpu_burned", "seconds": seconds, "iterations": x}
