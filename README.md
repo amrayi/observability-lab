@@ -55,7 +55,7 @@ flowchart LR
 
 1. **Clone the repository and create `.env`:**
    ```bash
-   git clone [https://github.com/amrayi/observability-lab.git](https://github.com/YOUR_USERNAME/observability-lab.git)
+   git clone [https://github.com/amrayi/observability-lab.git](https://github.com/amrayi/observability-lab.git)
    cd observability-lab
    cp .env.example .env
    ```

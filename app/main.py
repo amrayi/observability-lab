@@ -3,12 +3,27 @@ import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
+from opentelemetry import trace
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+from opentelemetry.instrumentation.psycopg import PsycopgInstrumentor
+from opentelemetry.sdk.resources import Resource
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, Field
 
 ENABLE_DEBUG_ENDPOINTS = os.getenv("ENABLE_DEBUG_ENDPOINTS", "false").lower() == "true"
+OTLP_ENDPOINT = os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT")
+
+if OTLP_ENDPOINT:
+    resource = Resource.create({"service.name": os.getenv("OTEL_SERVICE_NAME", "tasks-api")})
+    provider = TracerProvider(resource=resource)
+    provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=OTLP_ENDPOINT)))
+    trace.set_tracer_provider(provider)
+    PsycopgInstrumentor().instrument()
 
 # Connection settings come from the PG* environment variables
 pool = ConnectionPool(
@@ -40,6 +55,9 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Tasks API", lifespan=lifespan)
+
+if OTLP_ENDPOINT:
+    FastAPIInstrumentor.instrument_app(app, excluded_urls="health,ready,metrics")
 
 
 @app.middleware("http")
